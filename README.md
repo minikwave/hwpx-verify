@@ -1,0 +1,35 @@
+# hwpx-verify
+
+[한국어 안내](README.ko.md) · [Contributing](CONTRIBUTING.md) · MIT · Python 3.10+
+
+Check a narrow approval such as “replace 1200 with 1400 in one table cell.” The verifier reads two local HWPX files and an expected change from a trusted caller. A match requires an exact replacement at that cell. All other bytes of every decompressed package member must be identical. ZIP timestamps, compression and member ordering (after mimetype) may differ.
+
+## Try it offline
+
+No dependencies or installation. Run inside the checkout in a directory where demo-files does not exist.
+
+```sh
+python demo.py demo-files
+python hwpx_verify.py demo-files/before.hwpx demo-files/after.hwpx --table 1 --row 1 --column 2 --before 1200 --after 1400
+python hwpx_verify.py demo-files/before.hwpx demo-files/unapproved.hwpx --table 1 --row 1 --column 2 --before 1200 --after 1400
+python -m unittest discover -v
+```
+
+The second comparison intentionally exits 1 because an extra asset changed. The generated ZIP fixtures only exercise the comparison contract. They are not complete office documents. On Windows, use `py -3` in place of `python`.
+
+| Exit | Status | What it means |
+|---|---|---|
+| 0 | MATCH | The requested text replacement exactly accounts for the package content change. |
+| 1 | DIFFERENT | A different or additional change was found, or the requested edit was absent. |
+| 2 | UNSUPPORTED | The tool could not establish the comparison. Inspect manually. Invalid CLI arguments also exit 2. |
+
+Use **only exit 0** to pass a comparison check. A result never approves a submission or a payment. The JSON includes SHA-256 digests of the two files. Keep these identifiers private.
+
+## Supported profile
+
+- `--section` is the file suffix in Contents/section0.xml (default 0). Table number starts at 1 in section document order, including nested tables. Row and column are 1-based logical cell addresses. For a merged cell use the anchor.
+- One unformatted text node in the target cell, literal UTF-8 integer text, optional thousands separators and optional Korean 원 suffix. The old and new values must be distinct. Split runs, nested target tables, alternate XML encodings and general office reserialization can require manual review.
+- Compressed input up to 32 MiB, 512 entries, 64 MiB total declared uncompressed size, 16 MiB per entry, 8 MiB per XML. No archive extraction. Detected encrypted files, known script paths, signature markers, DTDs and ambiguous names are refused.
+- This narrow comparison assumes a trusted baseline and approval. It does not validate the full HWPX schema or inspect the visual rendering, business logic, signature authenticity or file safety. Check any changed totals, pagination and stamp appearance separately. Never open untrusted content just because it matches.
+
+The reference implementation and small synthetic fixtures are maintained here. Real source documents, form templates, user records and private services are unnecessary.

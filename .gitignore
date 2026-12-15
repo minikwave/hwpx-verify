@@ -1,0 +1,7 @@
+__pycache__/
+*.hwpx
+*.hwp
+*.pdf
+*.pyc
+.venv/
+.env*
