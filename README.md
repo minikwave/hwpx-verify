@@ -33,3 +33,7 @@ Use **only exit 0** to pass a comparison check. A result never approves a submis
 - This narrow comparison assumes a trusted baseline and approval. It does not validate the full HWPX schema or inspect the visual rendering, business logic, signature authenticity or file safety. Check any changed totals, pagination and stamp appearance separately. Never open untrusted content just because it matches.
 
 The reference implementation and small synthetic fixtures are maintained here. Real source documents, form templates, user records and private services are unnecessary.
+
+## First entry in a blank amount cell
+
+Use `--fill-empty` in place of `--before` only when the trusted instruction explicitly permits filling an empty amount cell. Existing values, multiple runs and ambiguous blanks require review. See the [municipal form checks](FORMS.md).
