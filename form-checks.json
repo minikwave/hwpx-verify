@@ -1,0 +1,75 @@
+[
+  {
+    "form": "seocho",
+    "sha256": "8a65ddfe8e3c8a381d771d066ffaa538e578f475c41ed64ab72b7fda571e6503",
+    "table": 6,
+    "row": 4,
+    "column": 5,
+    "original": null,
+    "testValue": "1,200",
+    "extraAsset": "BinData/image1.jpg",
+    "assertions": 7
+  },
+  {
+    "form": "gangnam",
+    "sha256": "ae5a473a8b49acd2d184a9d758e63c3fcf268ad56bf374eb9d6f4dba02b7f139",
+    "table": 4,
+    "row": 2,
+    "column": 4,
+    "original": null,
+    "testValue": "100,000",
+    "extraAsset": "Contents/header.xml",
+    "assertions": 7
+  },
+  {
+    "form": "dangjin0",
+    "sha256": "1dd6fea08c4c48efbfbd65d3ef10932f3528c68f5c1561c9f5b1dfeb3105839c",
+    "table": 3,
+    "row": 2,
+    "column": 2,
+    "original": null,
+    "testValue": "1,200,000",
+    "extraAsset": "Contents/header.xml",
+    "assertions": 7
+  },
+  {
+    "form": "jeonbuk",
+    "sha256": "d71f803432527c8f59d5a75546c5f068e9b6bfb4f820d762b5a94623b267072c",
+    "table": 14,
+    "row": 2,
+    "column": 6,
+    "original": "500,000",
+    "testValue": "501,000",
+    "extraAsset": "Contents/header.xml",
+    "assertions": 7
+  },
+  {
+    "form": "jeonbuk",
+    "sha256": "d71f803432527c8f59d5a75546c5f068e9b6bfb4f820d762b5a94623b267072c",
+    "table": 15,
+    "row": 3,
+    "column": 6,
+    "original": "300,000",
+    "testValue": "301,000",
+    "extraAsset": "Contents/header.xml",
+    "assertions": 7
+  },
+  {
+    "form": "jeonbuk",
+    "sha256": "d71f803432527c8f59d5a75546c5f068e9b6bfb4f820d762b5a94623b267072c",
+    "table": 16,
+    "row": 2,
+    "column": 6,
+    "original": "500,000",
+    "testValue": "502,000",
+    "extraAsset": "Contents/header.xml",
+    "assertions": 7
+  },
+  {
+    "form": "dangjin1",
+    "sha256": "d5b44dae4ea8aa894e3dcaf83c46d714e4efd0225ba037f853bc0413273314d8",
+    "status": "UNSUPPORTED",
+    "reason": "not_simple_blank",
+    "assertions": 1
+  }
+]

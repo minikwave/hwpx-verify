@@ -85,7 +85,25 @@ def unpack(path):
     return entries, hashlib.sha256(raw).hexdigest()
 
 
-def approved_edit(section, table, row, column, before, after):
+def first_entry(section, cell, spans, after):
+    """Permit only a literal amount in a single self-closing paragraph run."""
+    paragraphs = cell.findall(P + "subList/" + P + "p")
+    runs = list(cell.iter(P + "run"))
+    require(len(paragraphs) == 1 and len(runs) == 1 and runs[0] in paragraphs[0]
+            and len(cell.findall(P + "subList")) == 1
+            and not list(cell.iter(P + "t")) and not list(cell.iter(P + "tbl"))
+            and not "".join(cell.itertext()).strip()
+            and cell.get("protect", "0") == "0", "not_simple_blank")
+    run = runs[0]
+    start, end = spans[run]
+    raw = section[start:end]
+    require(not len(run) and re.fullmatch(rb'<hp:run charPrIDRef="[0-9]+"/>', raw),
+            "not_simple_blank")
+    return (section[:end-2] + b"><hp:t>" + after.encode() +
+            b"</hp:t></hp:run>" + section[end:])
+
+
+def approved_edit(section, table, row, column, before, after, fill_empty=False):
     root, spans = parse(section)
     require(root.tag == SEC, "section")
     tables = list(root.iter(P + "tbl"))
@@ -101,6 +119,8 @@ def approved_edit(section, table, row, column, before, after):
                 matches.append(cell)
     require(len(matches) == 1, "cell_address")
     cell = matches[0]
+    if fill_empty:
+        return first_entry(section, cell, spans, after)
     texts = list(cell.iter(P + "t"))
     require(len(texts) == 1 and not list(texts[0]) and not list(cell.iter(P + "tbl")), "complex_cell")
     node = texts[0]
@@ -113,16 +133,20 @@ def approved_edit(section, table, row, column, before, after):
     return section[:pos] + after.encode() + section[end:]
 
 
-def compare(original, candidate, *, section, table, row, column, before, after):
+def compare(original, candidate, *, section, table, row, column, before=None, after, fill_empty=False):
     require(all(type(v) is int and 0 < v <= 100000 for v in (table, row, column))
             and type(section) is int and 0 <= section <= 9999, "address")
-    require(all(isinstance(s, str) and AMOUNT.fullmatch(s) for s in (before, after))
-            and before != after, "amount")
+    require(type(fill_empty) is bool and isinstance(after, str) and AMOUNT.fullmatch(after),
+            "amount")
+    if fill_empty:
+        require(before is None, "amount")
+    else:
+        require(isinstance(before, str) and AMOUNT.fullmatch(before) and before != after, "amount")
     old, original_sha = unpack(original)
     new, candidate_sha = unpack(candidate)
     name = f"Contents/section{section}.xml"
     require(name in old, "section")
-    expected = approved_edit(old[name], table, row, column, before, after)
+    expected = approved_edit(old[name], table, row, column, before, after, fill_empty)
     issues = []
     if old.keys() != new.keys():
         issues.append("member_set")
@@ -141,8 +165,11 @@ def main():
     ap.add_argument("--section", type=int, default=0, help="section file number, starts at 0")
     for field in ("table", "row", "column"):
         ap.add_argument("--" + field, type=int, required=True, help="1-based")
-    for field in ("before", "after"):
-        ap.add_argument("--" + field, required=True)
+    source = ap.add_mutually_exclusive_group(required=True)
+    source.add_argument("--before")
+    source.add_argument("--fill-empty", action="store_true",
+                        help="require a simple empty cell, never replace a value")
+    ap.add_argument("--after", required=True)
     try:
         report = compare(**vars(ap.parse_args()))
     except Unsupported as error:
