@@ -20,3 +20,16 @@ python hwpx_verify.py original.hwpx candidate.hwpx --table 6 --row 4 --column 5 
 ```
 
 Only an empty, unprotected, single-paragraph cell with one self-closing `hp:run` and its existing numeric `charPrIDRef` is supported for first entry. No whitespace replacement or style inference is attempted. A form may contain hundreds of other unsupported cells. The tests compare package content. They do not cover Hangul or Word re-saving, visual layout, totals, agency acceptance or digital signature validity.
+
+## Native save check
+
+Four of these local fixtures were also opened in Hangul 2022 (12.0.0.4426). Each original and its separately prepared one-cell variant were saved again as HWPX and exported to PDF. The original package and a resaved variant differed in all four trials. All requested literal values were present. Each ordered text list in the target section matched the intended edit. The exact result remained DIFFERENT.
+
+| Input | Hangul pages per copy | PDF pages per copy | PDF page with visible changes |
+| --- | ---: | ---: | ---: |
+| Seocho | 9 | 5 | 2 |
+| Gangnam | 3 | 3 | 2 |
+| Dangjin application | 6 | 6 | 3 |
+| Jeonbuk table 14 | 10 | 10 | 8 |
+
+Poppler at 144 dpi found changed pixels only within the edited amount's text rectangle with two PDF points of padding. In a second control comparison between both resaved HWPX files, all four had package manifest differences. Gangnam also had a preview difference. This is evidence for these copies and render settings only. Keep reviewing all additional changes. No original form, rendered page, user metadata or native automation code is bundled here.

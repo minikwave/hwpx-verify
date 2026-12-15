@@ -103,8 +103,7 @@ def first_entry(section, cell, spans, after):
             b"</hp:t></hp:run>" + section[end:])
 
 
-def approved_edit(section, table, row, column, before, after, fill_empty=False):
-    root, spans = parse(section)
+def find_cell(root, table, row, column):
     require(root.tag == SEC, "section")
     tables = list(root.iter(P + "tbl"))
     require(table <= len(tables), "table")
@@ -118,7 +117,12 @@ def approved_edit(section, table, row, column, before, after, fill_empty=False):
             if (addr.get("rowAddr"), addr.get("colAddr")) == (str(row - 1), str(column - 1)):
                 matches.append(cell)
     require(len(matches) == 1, "cell_address")
-    cell = matches[0]
+    return matches[0]
+
+
+def approved_edit(section, table, row, column, before, after, fill_empty=False):
+    root, spans = parse(section)
+    cell = find_cell(root, table, row, column)
     if fill_empty:
         return first_entry(section, cell, spans, after)
     texts = list(cell.iter(P + "t"))
@@ -133,7 +137,51 @@ def approved_edit(section, table, row, column, before, after, fill_empty=False):
     return section[:pos] + after.encode() + section[end:]
 
 
-def compare(original, candidate, *, section, table, row, column, before=None, after, fill_empty=False):
+def part_group(name):
+    if name.startswith("Preview/"):
+        return "preview"
+    if name.startswith("BinData/"):
+        return "embeddedAssets"
+    if name == "Contents/header.xml":
+        return "documentHeader"
+    if name == "Contents/content.hpf":
+        return "packageManifest"
+    if name == "version.xml":
+        return "writerVersion"
+    if re.fullmatch(r"Contents/section[0-9]+\.xml", name):
+        return "section"
+    return "other"
+
+
+def diagnostics(old, new, name, expected, table, row, column, after):
+    """Compare against the intended package without weakening the exact check."""
+    changed = {}
+    for key in sorted(old.keys() | new.keys()):
+        intended = expected if key == name else old.get(key)
+        if new.get(key) != intended:
+            group = part_group(key)
+            changed[group] = changed.get(group, 0) + 1
+    detail = {"targetLiteral": "UNAVAILABLE", "additionalChangedParts": changed,
+              "targetSectionTextSequenceChanged": None}
+    if name not in new:
+        return detail
+    try:
+        root, _ = parse(new[name])
+        cell = find_cell(root, table, row, column)
+    except Unsupported:
+        return detail
+    texts = list(cell.iter(P + "t"))
+    if len(texts) == 1 and not list(texts[0]) and not list(cell.iter(P + "tbl")):
+        detail["targetLiteral"] = "EXPECTED" if texts[0].text == after else "OTHER"
+    # Compare ordered text nodes only. Matching text cannot establish layout or style.
+    intended, _ = parse(expected)
+    detail["targetSectionTextSequenceChanged"] = (
+        [n.text for n in intended.iter(P + "t")] != [n.text for n in root.iter(P + "t")])
+    return detail
+
+
+def compare(original, candidate, *, section, table, row, column, before=None, after,
+            fill_empty=False, explain=False):
     require(all(type(v) is int and 0 < v <= 100000 for v in (table, row, column))
             and type(section) is int and 0 <= section <= 9999, "address")
     require(type(fill_empty) is bool and isinstance(after, str) and AMOUNT.fullmatch(after),
@@ -154,8 +202,11 @@ def compare(original, candidate, *, section, table, row, column, before=None, af
         issues.append("section_diff")
     if any(old[k] != new[k] for k in old.keys() & new.keys() if k != name):
         issues.append("other_member_diff")
-    return {"status": "DIFFERENT" if issues else "MATCH", "issues": issues,
-            "members": len(old), "originalSha256": original_sha, "candidateSha256": candidate_sha}
+    result = {"status": "DIFFERENT" if issues else "MATCH", "issues": issues,
+              "members": len(old), "originalSha256": original_sha, "candidateSha256": candidate_sha}
+    if explain:
+        result["review"] = diagnostics(old, new, name, expected, table, row, column, after)
+    return result
 
 
 def main():
@@ -170,6 +221,8 @@ def main():
     source.add_argument("--fill-empty", action="store_true",
                         help="require a simple empty cell, never replace a value")
     ap.add_argument("--after", required=True)
+    ap.add_argument("--explain", action="store_true",
+                    help="show the target literal check and counts of additional changed parts")
     try:
         report = compare(**vars(ap.parse_args()))
     except Unsupported as error:

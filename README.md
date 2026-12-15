@@ -37,3 +37,13 @@ The reference implementation and small synthetic fixtures are maintained here. R
 ## First entry in a blank amount cell
 
 Use `--fill-empty` in place of `--before` only when the trusted instruction explicitly permits filling an empty amount cell. Existing values, multiple runs and ambiguous blanks require review. See the [municipal form checks](FORMS.md).
+
+## Triage a file saved by an editor
+
+Append `--explain` to either comparison command to include a `review` object. Default output, exact comparison and exit codes stay the same. Each observation is relative to the expected edit.
+
+- `targetLiteral` reports EXPECTED, OTHER or UNAVAILABLE for one literal at the requested address. A split run, missing address or ambiguous cell cannot establish that check. Cell coordinates do not establish the identity of the surrounding table.
+- `targetSectionTextSequenceChanged` compares the ordered list of paragraph text node values in the target section with the expected list. It can be null if the target cannot be resolved. Equal lists do not imply identical layout or absence of changes elsewhere.
+- `additionalChangedParts` counts changed, added and removed members by broad group without printing filenames or document text. Check the full manifest and resources even if an editor normally updates metadata. No group is ignored.
+
+An EXPECTED literal never promotes a DIFFERENT result to MATCH. See the [native save check](FORMS.md#native-save-check).
