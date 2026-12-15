@@ -19,3 +19,13 @@ py -3 -m unittest discover -v
 ## 금액이 비어 있는 양식
 
 빈 금액 칸에 최초 입력을 허용한 경우에만 `--before` 대신 `--fill-empty`를 지정하세요. 기존 값이나 서식을 바꾸는 데 사용할 수 없습니다. 빈 문단에 단일 `hp:run`이 있는 경우만 지원합니다. [공공기관 양식별 확인 범위](FORMS.md)
+
+## 한글에서 저장한 뒤 차이가 날 때
+
+검사 명령 끝에 `--explain`을 추가하면 `review`에 확인 범위가 표시됩니다. 기존 종료 코드와 판정은 유지됩니다.
+
+- `targetLiteral`은 지정한 좌표의 단일 텍스트가 요청한 금액과 같으면 EXPECTED, 다르면 OTHER, 위치나 텍스트가 모호하면 UNAVAILABLE입니다.
+- `targetSectionTextSequenceChanged`는 요청한 수정까지 반영한 가상 문서와 비교해 대상 구역의 순서별 텍스트 노드에 추가 차이가 있는지 보여 줍니다. 판정할 수 없을 때는 null입니다. 글꼴·문단 위치·표 구조나 다른 구역은 이 값만으로 판단할 수 없습니다.
+- `additionalChangedParts`에는 의도한 수정 외에 달라진 압축 항목 수가 종류별로 표시됩니다. `documentHeader`에는 글꼴과 서식 정의가 포함될 수 있고 `packageManifest`에는 문서 정보와 리소스 구성이 함께 들어갑니다. `preview`는 미리보기, `embeddedAssets`는 내장 자료입니다.
+
+금액이 EXPECTED여도 전체 판정이 DIFFERENT라면 변경된 항목을 추가 확인해야 합니다. 자동으로 통과시키지 마세요. [한글 재저장 사례](FORMS.md#native-save-check)
