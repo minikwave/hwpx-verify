@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=65", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hwpx-verify"
+dynamic = ["version"]
+description = "Locate HWPX table cells and check one approved amount edit offline"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+authors = [{name = "minikwave"}]
+dependencies = []
+keywords = ["hwpx", "hancom", "hangul", "verification", "korean"]
+
+[project.urls]
+Repository = "https://github.com/minikwave/hwpx-verify"
+Issues = "https://github.com/minikwave/hwpx-verify/issues"
+"Korean guide" = "https://github.com/minikwave/hwpx-verify/blob/main/README.ko.md"
+
+[project.scripts]
+hwpx-verify = "hwpx_verify:main"
+
+[tool.setuptools]
+py-modules = ["hwpx_verify"]
+
+[tool.setuptools.dynamic]
+version = {attr = "hwpx_verify.__version__"}
