@@ -18,11 +18,15 @@ Repository = "https://github.com/minikwave/hwpx-verify"
 Issues = "https://github.com/minikwave/hwpx-verify/issues"
 "Korean guide" = "https://github.com/minikwave/hwpx-verify/blob/main/README.ko.md"
 
+[project.optional-dependencies]
+render = ["Pillow>=10"]
+
 [project.scripts]
+hwpx-render = "hwpx_render:main"
 hwpx-verify = "hwpx_verify:main"
 
 [tool.setuptools]
-py-modules = ["hwpx_verify"]
+py-modules = ["hwpx_verify", "hwpx_render"]
 
 [tool.setuptools.dynamic]
 version = {attr = "hwpx_verify.__version__"}

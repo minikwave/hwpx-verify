@@ -94,3 +94,20 @@ An EXPECTED literal never promotes a DIFFERENT result to MATCH. See the [native 
 ## Inspect additional changes in 0.3.0 from source
 
 Append `--explain --html review.html` to a comparison. Use a new output path. The offline Korean map compares the candidate against the requested edit, marks changed table coordinates and lists package members by category. It omits document text and filenames. Row and column positions can still disclose structure. Unmapped elements, incomplete tables, a different count of tables or too many cells require a manual check. The map shows logical coordinates, not a rendered page. XML serialization, preview and writer changes still fail exact comparison. A causal attribution to a particular editor cannot be inferred from a pair of files.
+
+
+## Compare two actual printouts locally (0.4.0)
+
+Install the optional Pillow extra with `python -m pip install ".[render]"`.
+Put Poppler's `pdfinfo` and `pdftoppm` on PATH. Core structural checks still use only Python.
+Export the original and edited HWPX from the same application with the same print settings and fonts.
+Use a fresh output directory.
+
+```
+hwpx-render original.hwpx edited.hwpx before.pdf after.pdf private-review
+```
+
+Open `private-review/review.html` offline. Orange outlines identify changed regions. Compare the paired crops and the whole page. The JSON stores RGB PNGs of changed pages plus SHA-256 values of the four supplied files. **Both files contain document content. Keep them private.**
+The tool matches pages by position, rasterizes to a 1600 px long edge and counts pixels with any RGB difference. Adjacent occupied 32 px tiles form regions. Above 64 regions a page gets one enclosing box. The first twelve regions get close-ups. Added and removed pages or different page geometry require whole-page review. A page insertion can shift all following comparisons.
+
+Limits are 64 MiB per input, 40 pages per PDF, 12 changed pages and 16 MiB per JSON report. Re-run smaller batches on failure. Use trusted local inputs. The operator supplies the HWPX/PDF pairing. This does not establish which software produced the PDFs, prove an edit was authorized, classify a changed seal, or replace the strict HWPX check. A clean raster comparison says nothing about hidden layers or text outside the output area. Tests with the extra and Poppler installed run via `python -m unittest discover`.
