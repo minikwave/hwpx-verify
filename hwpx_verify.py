@@ -15,7 +15,7 @@ MAX = 32 * 1024 * 1024
 P = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
 SEC = "{http://www.hancom.co.kr/hwpml/2011/section}sec"
 AMOUNT = re.compile(r"(?:0|[1-9][0-9]{0,17}|[1-9][0-9]{0,2}(?:,[0-9]{3}){1,5})원?")
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 
 class Unsupported(Exception):
@@ -214,6 +214,161 @@ def part_group(name):
     return "other"
 
 
+# Structural evidence is advisory. No value, part name or raw XML reaches the map.
+def delta(a, b):
+    kinds = set()
+    left, right = list(a.iter()), list(b.iter())
+    if len(left) != len(right):
+        kinds.add("structure")
+    if [e.text for e in left if e.tag == P + "t"] != [e.text for e in right if e.tag == P + "t"]:
+        kinds.add("text")
+    for x, y in zip(left, right):
+        if x.tag != y.tag:
+            kinds.add("structure")
+            continue
+        if x.text != y.text or x.tail != y.tail:
+            kinds.add("text" if x.tag == P + "t" else "xmlContent")
+        if x.attrib != y.attrib:
+            tag = x.tag.rsplit("}", 1)[-1]
+            if tag in ("cellAddr", "cellSpan", "cellSz", "cellMargin", "lineseg", "pos", "sz"):
+                kinds.add("layout")
+            elif tag in ("p", "run", "tc", "tbl"):
+                kinds.add("paragraphOrStyle")
+            else:
+                kinds.add("attributes")
+    return sorted(kinds)
+
+
+def change_map(old, new, target, expected, table, row, column):
+    origin = int(re.search(r"[0-9]+", target)[0])
+    point = dict(section=origin, table=table, row=row, column=column)
+    result = dict(schema="hwpx-verify/map-v1", target=point, areas=[], parts=[], incomplete=False)
+    budget = 240000
+    for key in sorted(old.keys() | new.keys()):
+        a, b = (expected if key == target else old.get(key)), new.get(key)
+        if a == b:
+            continue
+        group = part_group(key)
+        part = dict(group=group, changes=[])
+        result["parts"].append(part)
+        if a is None or b is None:
+            part["changes"] = ["added" if a is None else "removed"]
+            if group == "section":
+                result["incomplete"] = True
+            continue
+        if not key.lower().endswith((".xml", ".hpf", ".rdf")):
+            part["changes"] = ["bytes"]
+            continue
+        left, right = parse(a)[0], parse(b)[0]
+        part["changes"] = delta(left, right) or ["serialization"]
+        if group != "section":
+            continue
+        n = re.search(r"[0-9]+", key)[0]
+        if len(n) > 4 or str(int(n)) != n or left.tag != SEC or right.tag != SEC:
+            result["incomplete"] = True
+            continue
+        section = part["section"] = int(n)
+        tables = [list(root.iter(P + "tbl")) for root in (left, right)]
+        if len(tables[0]) != len(tables[1]):
+            result["incomplete"] = True
+            continue  # positional pairing is ambiguous after insertions
+        for number, (one, two) in enumerate(zip(*tables), 1):
+            try:
+                first, second = table_cells(one), table_cells(two)
+            except Unsupported:
+                result["incomplete"] = True
+                continue
+            for r, c in sorted(first.keys() | second.keys()):
+                x, y = first.get((r, c)), second.get((r, c))
+                if x is None or y is None:
+                    kinds = ["added" if x is None else "removed"]
+                else:
+                    budget -= sum(1 for _ in x.iter()) + sum(1 for _ in y.iter())
+                    if budget < 0:
+                        result["incomplete"] = True
+                        break
+                    kinds = delta(x, y)
+                if not kinds:
+                    continue
+                if len(result["areas"]) >= 120:
+                    result["incomplete"] = True
+                    break
+                result["areas"].append(dict(section=section, table=number, row=r,
+                                            column=c, changes=kinds))
+            if budget < 0 or len(result["areas"]) >= 120:
+                result["incomplete"] = True
+                break
+    return result
+
+
+def review_html(report):
+    """Static, offline, schematic table locations. Only fixed labels and integers."""
+    from html import escape
+    review = report["review"]
+    info = review["map"]
+    labels = {"text":"텍스트", "structure":"요소 구성", "layout":"크기·위치·병합",
+              "paragraphOrStyle":"문단·글자·표 속성", "xmlContent":"기타 XML 내용·공백",
+              "attributes":"기타 속성", "serialization":"XML 표현 차이", "bytes":"파일 내용",
+              "added":"추가", "removed":"삭제", "documentHeader":"서식 정의", "section":"본문",
+              "embeddedAssets":"이미지 등 내장 자료", "writerVersion":"작성 프로그램",
+              "packageManifest":"문서 정보·목록", "preview":"미리보기", "other":"기타 항목"}
+    def label(key):
+        return escape(labels.get(key, "기타"))
+    def causes(entry):
+        return ", ".join(label(k) for k in entry["changes"])
+    def addr(a):
+        return f'구역 {a["section"]:d} · 표 {a["table"]:d} · {a["row"]:d}행 {a["column"]:d}열'
+    title = "지정한 변경과 일치" if report["status"] == "MATCH" else "추가 확인 필요"
+    literal = {"EXPECTED":"요청 금액 일치", "OTHER":"금액 다름", "UNAVAILABLE":"판독 불가"}
+    out = ["""<!doctype html><html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>HWPX 변경 지도</title><style>
+body{font:16px/1.6 system-ui,sans-serif;color:#1e3137;background:#f6f7f6;margin:4vw auto;max-width:850px;padding:16px}
+section{background:white;border:1px solid #d5dedb;border-radius:12px;padding:14px;margin:18px 0;overflow:auto}
+table{border-collapse:collapse}th,td{border:1px solid #c6cdcd;padding:7px;text-align:center}
+td{background:#f2f4f3;min-width:3em}.target{background:#ccebf1}.diff{background:#ffe1bc}
+h1,h2{line-height:1.3}small{color:#426066}</style>
+<main><small>HWPX VERIFY · 변경 지도</small>""",
+           f'<h1>{title}</h1><p>{addr(info["target"])} · {literal[review["targetLiteral"]]}</p>',
+           '<p>요청대로 수정한 예상본과 비교했습니다. 파란색은 대상, 주황색은 예상과 다른 곳입니다. '
+           '행과 열은 관련 좌표만 표시하며 실제 인쇄 위치와 다릅니다.</p>']
+    if info["incomplete"]:
+        out.append("<strong>일부 위치를 확정하지 못했습니다. 원본과 사본 전체를 확인하세요.</strong>")
+    groups = {}
+    for a in [info["target"], *info["areas"]]:
+        groups.setdefault((a["section"], a["table"]), {})[a["row"], a["column"]] = a
+    for (sec, num), cells in groups.items():
+        out.append(f"<section><h2>구역 {sec:d} · 표 {num:d}</h2>")
+        for start in range(0, len(cells), 10):
+            chunk = list(cells)[start:start+10]
+            cols = sorted({c for _, c in chunk})
+            out.append("<table><tr><th>행 / 열</th>"+"".join(f"<th>{c:d}열</th>" for c in cols)+"</tr>")
+            for r in sorted({r for r, _ in chunk}):
+                out.append(f"<tr><th>{r:d}행</th>")
+                for c in cols:
+                    if (r,c) not in chunk:
+                        out.append("<td>·</td>")
+                        continue
+                    a = cells[r,c]
+                    target = all(a[k] == v for k,v in info["target"].items())
+                    text = "대상 " if target else ""
+                    out.append('<td class="diff">'+text+causes(a)+'</td>' if "changes" in a
+                               else '<td class="target">대상</td>')
+                out.append("</tr>")
+            out.append("</table>")
+        out.append("</section>")
+    out.append("<h2>추가로 달라진 구성 요소</h2>")
+    for a in info["parts"]:
+        suffix = f' {a["section"]:d}' if "section" in a else ""
+        out.append('<p>'+label(a["group"])+suffix+' · '+causes(a)+'</p>')
+    if not info["parts"]:
+        out.append("<p>추가 변경 없음</p>")
+    out.append("<p>재저장 시점과 실제 편집자를 판정할 수 없습니다. 원문과 이미지, 인쇄 결과를 따로 검토하세요. "
+               "제출은 승인되지 않았습니다.</p></main></html>")
+    return "\n".join(out)
+
+
 def diagnostics(old, new, name, expected, table, row, column, after):
     """Compare against the intended package without weakening the exact check."""
     changed = {}
@@ -224,6 +379,7 @@ def diagnostics(old, new, name, expected, table, row, column, after):
             changed[group] = changed.get(group, 0) + 1
     detail = {"targetLiteral": "UNAVAILABLE", "additionalChangedParts": changed,
               "targetSectionTextSequenceChanged": None}
+    detail["map"] = change_map(old, new, name, expected, table, row, column)
     if name not in new:
         return detail
     try:
@@ -312,7 +468,10 @@ def main(argv=None):
     ap.add_argument("--after")
     ap.add_argument("--explain", action="store_true",
                     help="show the target literal check and counts of additional changed parts")
+    ap.add_argument("--html", metavar="NEW_FILE", help="write a local Korean change map without document text")
     args = ap.parse_args(argv)
+    if args.html is not None:
+        args.explain = True
     if args.locate:
         if any(x is not None for x in (args.candidate, args.after, args.row, args.column)) or args.explain:
             ap.error("--locate takes one original, optionally --section, --table, --before or --fill-empty")
@@ -332,6 +491,13 @@ def main(argv=None):
     except (OSError, ValueError, LookupError, RuntimeError, zipfile.BadZipFile,
             zlib.error, EOFError, ET.ParseError, expat.ExpatError):
         report = {"status": "UNSUPPORTED", "issues": ["invalid_input"]}
+    if args.html is not None and "review" in report:
+        try:
+            page = review_html(report)
+            with Path(args.html).open("x", encoding="utf-8") as stream:
+                stream.write(page)
+        except (OSError, ValueError):
+            report = {"status": "UNSUPPORTED", "issues": ["new_report_path_required"]}
     if args.ko:
         # A Windows pipe can otherwise use the local ANSI code page.
         if argv is None and not sys.stdout.isatty() and hasattr(sys.stdout, "reconfigure"):
