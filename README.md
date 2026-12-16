@@ -4,7 +4,7 @@
 
 Check a narrow approval such as “replace 1200 with 1400 in one table cell.” The verifier reads two local HWPX files and an expected change from a trusted caller. A match requires an exact replacement at that cell. All other bytes of every decompressed package member must be identical. ZIP timestamps, compression and member ordering (after mimetype) may differ.
 
-[Download the v0.2.0 wheel and SHA256SUMS.txt](https://github.com/minikwave/hwpx-verify/releases/tag/v0.2.0) for an offline install. Check the SHA-256 digest against the published list before installation. The examples below use the source checkout.
+Run `python -B hwpx_inventory.py first.hwpx copy.hwpx` from this checkout for v0.6.0 drawing placement checks. The older wheel predates this feature. [Download the v0.2.0 wheel and SHA256SUMS.txt](https://github.com/minikwave/hwpx-verify/releases/tag/v0.2.0) for an offline install. Check the SHA-256 digest against the published list before installation. The examples below use the source checkout.
 
 ## Try it offline
 
@@ -121,3 +121,15 @@ python -B hwpx_inventory.py original.hwpx returned.hwpx
 ```
 
 Up to 30 local files, in argument order. Exit 0 means every supported inventory completed. Exit 1 leaves a review row for each unsupported file and continues. Output is create-only. Keep the ordered input list privately. Each `hwpx.inventory/v1` row has a one-based index. Inspected rows include the package hash, a table-grid digest and a digest of declared BinData identifiers, paths and bytes, section references, and drawing kinds and IDs. These may identify a document even though filenames and text are omitted. Use the same order when comparing with Papers OS. Reordering assets or regenerating IDs can change the digest. A matching inventory does not establish text, shape geometry, styles, visual equivalence or submission readiness. Use the cell and render comparators for those reviews.
+
+## Drawing placement checks in 0.6.0
+
+`hwpx-inventory first.hwpx copy.hwpx --out inventory.json` now adds a placementSha256 to each inspected v1 record. The original grid and media fingerprints retain their meaning. Consumers of earlier reports should display missing placement fields as unknown.
+
+The first inspected file at index 1 is the only baseline. If index 1 cannot be read, no later file becomes the baseline. For differences, firstPlacementDifference identifies the first unequal drawing in section traversal order. Its ordinal starts at 1. Each endpoint lists the zero-based section, a path of one-based [table, row, column] triples from outermost cell to innermost cell, and the drawing type. Tables are numbered in document order within a section. A merged cell uses its upper-left corner. An empty path means outside a table. A null endpoint means one sequence ended.
+
+- anchor identifies a section or cell path change.
+- geometry identifies different recorded offset, size, position, flip or rotation fields.
+- sequence identifies different drawing types or a sequence that ended early.
+
+The comparison follows drawing order. It does not establish that two drawings are the same object. It omits text flow, absolute page coordinates, inherited styling, image fills outside supported drawings and any proof of seal authenticity. Review actual pages before approving. Reports contain structural locations and hashes. Keep them private.
