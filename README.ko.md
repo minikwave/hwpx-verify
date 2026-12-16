@@ -2,6 +2,8 @@
 
 원본과 수정본을 비교해 지정한 표의 한 금액만 바뀌었는지 확인합니다. Python 3.10 이상에서 네트워크나 별도 패키지 없이 실행합니다. 원본은 수정하지 않습니다.
 
+[v0.2.0 설치 파일과 체크섬](https://github.com/minikwave/hwpx-verify/releases/tag/v0.2.0)을 받아 오프라인으로 설치할 수 있습니다. PowerShell에서 `Get-FileHash .\hwpx_verify-0.2.0-py3-none-any.whl -Algorithm SHA256` 결과와 `SHA256SUMS.txt`의 첫 줄을 대조하세요. 아래 예제는 소스 폴더에서 실행합니다.
+
 ```powershell
 py -3 demo.py demo-files
 py -3 hwpx_verify.py --locate demo-files/before.hwpx --before 1200 --ko
