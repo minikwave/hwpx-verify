@@ -4,6 +4,8 @@
 
 Check a narrow approval such as “replace 1200 with 1400 in one table cell.” The verifier reads two local HWPX files and an expected change from a trusted caller. A match requires an exact replacement at that cell. All other bytes of every decompressed package member must be identical. ZIP timestamps, compression and member ordering (after mimetype) may differ.
 
+[Download the v0.2.0 wheel and SHA256SUMS.txt](https://github.com/minikwave/hwpx-verify/releases/tag/v0.2.0) for an offline install. Check the SHA-256 digest against the published list before installation. The examples below use the source checkout.
+
 ## Try it offline
 
 No dependencies or installation. Run inside the checkout in a directory where demo-files does not exist.
