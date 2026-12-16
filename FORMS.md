@@ -33,3 +33,9 @@ Four of these local fixtures were also opened in Hangul 2022 (12.0.0.4426). Each
 | Jeonbuk table 14 | 10 | 10 | 8 |
 
 Poppler at 144 dpi found changed pixels only within the edited amount's text rectangle with two PDF points of padding. In a second control comparison between both resaved HWPX files, all four had package manifest differences. Gangnam also had a preview difference. This is evidence for these copies and render settings only. Keep reviewing all additional changes. No original form, rendered page, user metadata or native automation code is bundled here.
+
+## Read-only batch checks
+
+The field run used the four earlier public forms and seven additional downloads from [Gangnam](https://www.gangnam.go.kr/board/B_000060/1071350/view.do?mid=ID03_01) and Seocho ([1](https://www.seocho.go.kr/site/seocho/ex/bbs/View.do?bcIdx=407814&cbIdx=368), [2](https://www.seocho.go.kr/site/seocho/ex/bbs/View.do?bcIdx=399677&cbIdx=57), [3](https://www.seocho.go.kr/site/seocho/ex/bbs/View.do?bcIdx=404210&cbIdx=277), [4](https://www.seocho.go.kr/site/seocho/ex/bbs/View.do?bcIdx=408294&cbIdx=57)). Across eleven downloads the inventory counted 108 tables, 3,428 cells, 1,387 spanning cells, 58 pictures and 101 shapes. These results cover the inspected versions only.
+
+In five local variants a dangling reference, zero span, missing asset and unreadable archive each yielded a review row. A media byte change altered only the media and file digests, leaving the grid digest unchanged. The CLI and browser produced the same JSON objects in input order. No rendering or content approval is implied by an inventory match.
