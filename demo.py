@@ -17,6 +17,22 @@ def members(value="1200"):
             "BinData/example.bin": b"synthetic-asset"}
 
 
+def placement(column):
+    """Same picture and grid, different anchoring cell. All bytes are synthetic."""
+    picture = '<p:pic><p:img binaryItemIDRef="image"/></p:pic>'
+    cells = "".join(f'<p:tc><p:cellAddr rowAddr="0" colAddr="{i}"/>'
+                    f'<p:cellSpan rowSpan="1" colSpan="{span}"/>'
+                    f'{picture if column == i else ""}</p:tc>'
+                    for i, span in [(0, 1), (1, 2)])
+    section = ('<s:sec xmlns:s="http://www.hancom.co.kr/hwpml/2011/section" '
+               'xmlns:p="http://www.hancom.co.kr/hwpml/2011/paragraph">'
+               f'<p:tbl rowCnt="1" colCnt="3"><p:tr>{cells}</p:tr></p:tbl></s:sec>')
+    return {"mimetype": b"application/hwp+zip",
+            "Contents/content.hpf": b'<package><item id="image" href="BinData/p.bmp"/></package>',
+            "Contents/header.xml": b"<header/>", "Contents/section0.xml": section.encode(),
+            "BinData/p.bmp": b"synthetic-asset"}
+
+
 def write(path, parts):
     with ZipFile(path, "x") as z:
         for key, data in parts.items():
@@ -31,3 +47,5 @@ if __name__ == "__main__":
     write(folder / "before.hwpx", members())
     write(folder / "after.hwpx", members("1400"))
     write(folder / "unapproved.hwpx", {**members("1400"), "BinData/example.bin": b"replaced"})
+    write(folder / "left.hwpx", placement(0))
+    write(folder / "right.hwpx", placement(1))
