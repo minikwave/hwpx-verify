@@ -4,7 +4,7 @@
 
 Check a narrow approval such as “replace 1200 with 1400 in one table cell.” The verifier reads two local HWPX files and an expected change from a trusted caller. A match requires an exact replacement at that cell. All other bytes of every decompressed package member must be identical. ZIP timestamps, compression and member ordering (after mimetype) may differ.
 
-Run `python -B hwpx_inventory.py first.hwpx copy.hwpx` from this checkout for v0.6.0 drawing placement checks. The older wheel predates this feature. [Download the v0.2.0 wheel and SHA256SUMS.txt](https://github.com/minikwave/hwpx-verify/releases/tag/v0.2.0) for an offline install. Check the SHA-256 digest against the published list before installation. The examples below use the source checkout.
+[Download the v0.6.0 wheel and SHA256SUMS.txt](https://github.com/minikwave/hwpx-verify/releases/tag/v0.6.0). Check the SHA-256 digest alongside the matching filename before installing. The wheel includes `hwpx-verify`, `hwpx-inventory` and `hwpx-render`. The source archive includes the demo generator and tests. Keep real forms and reports on your device.
 
 ## Try it offline
 
@@ -52,7 +52,9 @@ Protected targets, split text, complex blanks and cells containing tables are ex
 In an activated Python 3.10+ environment, install a trusted local wheel or build from the checkout. No package registry publication is required. A source build needs setuptools and wheel, which pip may fetch if missing.
 
 ```sh
-python -m pip install --no-index --no-deps ./hwpx_verify-0.2.0-py3-none-any.whl
+python -m pip install --no-index --no-deps ./hwpx_verify-0.6.0-py3-none-any.whl
+hwpx-inventory --help
+hwpx-render --help
 hwpx-verify --version
 hwpx-verify --locate original.hwpx
 ```
@@ -91,14 +93,14 @@ Append `--explain` to either comparison command to include a `review` object. De
 
 An EXPECTED literal never promotes a DIFFERENT result to MATCH. See the [native save check](FORMS.md#native-save-check).
 
-## Inspect additional changes in 0.3.0 from source
+## Inspect additional changes
 
 Append `--explain --html review.html` to a comparison. Use a new output path. The offline Korean map compares the candidate against the requested edit, marks changed table coordinates and lists package members by category. It omits document text and filenames. Row and column positions can still disclose structure. Unmapped elements, incomplete tables, a different count of tables or too many cells require a manual check. The map shows logical coordinates, not a rendered page. XML serialization, preview and writer changes still fail exact comparison. A causal attribution to a particular editor cannot be inferred from a pair of files.
 
 
 ## Compare two actual printouts locally (0.4.0)
 
-Install the optional Pillow extra with `python -m pip install ".[render]"`.
+Install the optional dependency with `python -m pip install "Pillow>=10"` in the environment containing the wheel, or use `python -m pip install ".[render]"` from the source checkout.
 Put Poppler's `pdfinfo` and `pdftoppm` on PATH. Core structural checks still use only Python.
 Export the original and edited HWPX from the same application with the same print settings and fonts.
 Use a fresh output directory.
@@ -123,6 +125,8 @@ python -B hwpx_inventory.py original.hwpx returned.hwpx
 Up to 30 local files, in argument order. Exit 0 means every supported inventory completed. Exit 1 leaves a review row for each unsupported file and continues. Output is create-only. Keep the ordered input list privately. Each `hwpx.inventory/v1` row has a one-based index. Inspected rows include the package hash, a table-grid digest and a digest of declared BinData identifiers, paths and bytes, section references, and drawing kinds and IDs. These may identify a document even though filenames and text are omitted. Use the same order when comparing with Papers OS. Reordering assets or regenerating IDs can change the digest. A matching inventory does not establish text, shape geometry, styles, visual equivalence or submission readiness. Use the cell and render comparators for those reviews.
 
 ## Drawing placement checks in 0.6.0
+
+After running `python demo.py demo-files`, try `hwpx-inventory demo-files/left.hwpx demo-files/right.hwpx`. The grid and media digests stay equal while the picture moves to a merged cell. Look for `firstPlacementDifference.kind` equal to `anchor`.
 
 `hwpx-inventory first.hwpx copy.hwpx --out inventory.json` now adds a placementSha256 to each inspected v1 record. The original grid and media fingerprints retain their meaning. Consumers of earlier reports should display missing placement fields as unknown.
 

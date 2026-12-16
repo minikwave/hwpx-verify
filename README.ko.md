@@ -2,9 +2,9 @@
 
 원본과 수정본을 비교해 지정한 표의 한 금액만 바뀌었는지 확인합니다. Python 3.10 이상에서 네트워크나 별도 패키지 없이 실행합니다. 원본은 수정하지 않습니다.
 
-0.6.0 그림 배치 검사는 현재 소스 폴더에서 `python -B hwpx_inventory.py 원본.hwpx 수정본.hwpx`로 바로 실행하세요. 아래 이전 설치 파일은 배치 검사를 지원하지 않습니다.
+[v0.6.0 설치 파일과 체크섬](https://github.com/minikwave/hwpx-verify/releases/tag/v0.6.0)을 내려받으세요. 설치본에 `hwpx-verify`, `hwpx-inventory`, `hwpx-render` 세 명령이 포함됩니다. 그림 배치 검사는 `hwpx-inventory 원본.hwpx 수정본.hwpx`로 실행합니다.
 
-[v0.2.0 설치 파일과 체크섬](https://github.com/minikwave/hwpx-verify/releases/tag/v0.2.0)을 받아 오프라인으로 설치할 수 있습니다. PowerShell에서 `Get-FileHash .\hwpx_verify-0.2.0-py3-none-any.whl -Algorithm SHA256` 결과와 `SHA256SUMS.txt`의 첫 줄을 대조하세요. 아래 예제는 소스 폴더에서 실행합니다.
+PowerShell에서 `Get-FileHash .\hwpx_verify-0.6.0-py3-none-any.whl -Algorithm SHA256` 결과와 `SHA256SUMS.txt`의 같은 파일명 옆 값을 대조한 뒤 설치하세요. 예제 생성기와 테스트는 소스 압축 파일에 있습니다. 실제 문서와 결과 보고서는 로컬에 보관하세요.
 
 ```powershell
 py -3 demo.py demo-files
@@ -42,7 +42,9 @@ py -3 hwpx_verify.py 원본.hwpx 수정본.hwpx --section 0 --table 6 --row 4 --
 필요한 경우 가상환경을 활성화한 뒤 받은 휠 파일이 있는 폴더에서 다음을 실행하세요. 이 방식은 패키지 저장소에 접속하지 않습니다.
 
 ```powershell
-python -m pip install --no-index --no-deps .\hwpx_verify-0.2.0-py3-none-any.whl
+python -m pip install --no-index --no-deps .\hwpx_verify-0.6.0-py3-none-any.whl
+hwpx-inventory --help
+hwpx-render --help
 hwpx-verify --version
 hwpx-verify --locate 원본.hwpx --ko
 ```
@@ -63,7 +65,7 @@ hwpx-verify --locate 원본.hwpx --ko
 
 금액이 EXPECTED여도 전체 판정이 DIFFERENT라면 변경된 항목을 추가 확인해야 합니다. 자동으로 통과시키지 마세요. [한글 재저장 사례](FORMS.md#native-save-check)
 
-## 소스 버전 0.3.0에서 재저장한 파일 비교
+## 재저장한 파일 비교
 
 비교 명령에 `--explain --html 변경지도.html`을 추가합니다. 기존 파일은 덮어쓰지 않습니다. 요청한 변경을 반영한 예상본과 비교하고, 달라진 셀의 행·열과 텍스트·병합·크기·문단 속성, 미리보기와 내장 자료 등 항목별 차이를 표시합니다. 결과에 원문·금액·파일명은 담지 않지만 좌표로 문서 구조가 드러날 수 있습니다.
 
@@ -73,7 +75,7 @@ hwpx-verify --locate 원본.hwpx --ko
 ## 실제 인쇄 화면 비교 (0.4.0)
 
 한글에서 원본과 사본을 같은 글꼴·인쇄 설정으로 각각 PDF로 출력합니다.
-`python -m pip install ".[render]"`로 Pillow를 설치하고 Poppler의 `pdfinfo`와 `pdftoppm`을 PATH에 추가합니다.
+설치본을 쓰는 환경에서는 `python -m pip install "Pillow>=10"`, 소스 폴더에서는 `python -m pip install ".[render]"`로 Pillow를 설치하고 Poppler의 `pdfinfo`와 `pdftoppm`을 PATH에 추가합니다.
 새 폴더 이름을 지정하세요.
 
 ```
@@ -91,6 +93,8 @@ hwpx-render 원본.hwpx 사본.hwpx 원본.pdf 사본.pdf 비공개검토
 병합 셀 겹침·빈칸·영역 초과, 그림 파일과 문서 참조 누락을 확인합니다. 직접 확인이 필요한 문서가 있어도 나머지를 계속 검사하며 종료 코드 1을 반환합니다. 기존 출력 파일은 덮어쓰지 않습니다. 표 구조·그림 목록이 같아도 글꼴이나 도형 위치, 인쇄 화면은 달라질 수 있습니다. 원문 대조와 화면 검수는 별도로 진행하세요.
 
 ## 그림·도형 배치 검사 0.6.0
+
+`python demo.py demo-files`로 예제를 만든 뒤 `hwpx-inventory demo-files/left.hwpx demo-files/right.hwpx`를 실행하세요. 같은 그림을 병합 셀로 옮기면 표와 미디어 해시는 그대로이고 `firstPlacementDifference.kind`에 `anchor`가 표시됩니다.
 
 `hwpx-inventory 원본.hwpx 수정본.hwpx --out inventory.json`을 실행하면 표 구조와 그림 목록 외에 배치 속성 해시 `placementSha256`가 추가됩니다. 이전 보고서에 이 필드가 없으면 배치 비교는 미확인입니다.
 

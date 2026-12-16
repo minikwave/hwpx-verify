@@ -1,5 +1,6 @@
 """Offline wheel round trip in a new virtual environment. Run from any directory."""
 from pathlib import Path
+import argparse
 import json
 import os
 import subprocess
@@ -8,7 +9,7 @@ from tempfile import TemporaryDirectory
 import venv
 
 
-def run():
+def run(wheel=None):
     source = Path(__file__).resolve().parents[1]
     with TemporaryDirectory() as scratch:
         folder = Path(scratch)
@@ -20,9 +21,12 @@ def run():
                 raise RuntimeError(p.stderr.decode("utf-8", "replace") or "Unexpected exit status")
             return p.stdout.decode("utf-8")
 
-        check(sys.executable, "-m", "pip", "wheel", "--no-deps", "--no-build-isolation",
-              "--no-index", "--no-cache-dir", source)
-        wheel, = folder.glob("hwpx_verify-*.whl")
+        if wheel is None:
+            check(sys.executable, "-m", "pip", "wheel", "--no-deps", "--no-build-isolation",
+                  "--no-index", "--no-cache-dir", source)
+            wheel, = folder.glob("hwpx_verify-*.whl")
+        else:
+            wheel = wheel.resolve(strict=True)
         venv.create(folder / "env", with_pip=True)
         scripts = folder / "env" / ("Scripts" if os.name == "nt" else "bin")
         python = scripts / ("python.exe" if os.name == "nt" else "python")
@@ -43,11 +47,24 @@ def run():
         if "후보 2개" not in check(tool, "--locate", "data/before.hwpx", "--ko"):
             raise AssertionError("Korean output was not UTF-8")
         batch = scripts / ("hwpx-inventory.exe" if os.name == "nt" else "hwpx-inventory")
-        report = json.loads(check(batch, "data/before.hwpx", "missing.hwpx", expected=1))
-        if report["schema"] != "hwpx.inventory/v1" or len(report["files"]) != 2:
+        report = json.loads(check(batch, "data/left.hwpx", "missing.hwpx", "data/right.hwpx", expected=1))
+        if report["schema"] != "hwpx.inventory/v1" or len(report["files"]) != 3:
             raise AssertionError("Batch tool entry point missing")
+        left, missing, right = report["files"]
+        if (missing["status"] != "review" or right["firstPlacementDifference"]["kind"] != "anchor"
+                or left["placementSha256"] == right["placementSha256"]
+                or any(left[key] != right[key] for key in ("gridSha256", "mediaSha256"))):
+            raise AssertionError("Placement change must survive a missing middle input")
+        placement = report["files"][0].get("placementSha256", "")
+        if len(placement) != 64 or any(c not in "0123456789abcdef" for c in placement):
+            raise AssertionError("Installed inventory lacks the v0.6.0 placement digest")
+        render = scripts / ("hwpx-render.exe" if os.name == "nt" else "hwpx-render")
+        if "hwpx-render" not in check(render, "--help"):
+            raise AssertionError("Render CLI help must work without optional dependencies")
         print(check(tool, "--version").strip(), "offline install and CLI checks passed")
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--wheel", type=Path, help="Check an existing trusted release wheel")
+    run(parser.parse_args().wheel)
