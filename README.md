@@ -10,6 +10,7 @@ No dependencies or installation. Run inside the checkout in a directory where de
 
 ```sh
 python demo.py demo-files
+python hwpx_verify.py --locate demo-files/before.hwpx --before 1200
 python hwpx_verify.py demo-files/before.hwpx demo-files/after.hwpx --table 1 --row 1 --column 2 --before 1200 --after 1400
 python hwpx_verify.py demo-files/before.hwpx demo-files/unapproved.hwpx --table 1 --row 1 --column 2 --before 1200 --after 1400
 python -m unittest discover -v
@@ -23,7 +24,47 @@ The second comparison intentionally exits 1 because an extra asset changed. The 
 | 1 | DIFFERENT | A different or additional change was found, or the requested edit was absent. |
 | 2 | UNSUPPORTED | The tool could not establish the comparison. Inspect manually. Invalid CLI arguments also exit 2. |
 
-Use **only exit 0** to pass a comparison check. A result never approves a submission or a payment. The JSON includes SHA-256 digests of the two files. Keep these identifiers private.
+For automation require **exit 0, schema `hwpx-verify/v1` and status `MATCH`** on the two-file comparison. Discovery also has a successful exit and a different schema. A result never approves a submission or a payment. The comparison JSON includes SHA-256 digests of the two files. Keep these identifiers private.
+
+## Find the cell first
+
+The demo has two cells containing 1200. Discovery lists both. The trusted instruction in this example identifies column 2. Check the column label in the source before comparing. Account numbers, years and counters may also look numeric.
+
+```sh
+python hwpx_verify.py --locate demo-files/before.hwpx --section 0 --table 1
+python hwpx_verify.py --locate original.hwpx --fill-empty --table 6
+```
+
+Discovery scans all numbered sections by default. Filter by section, table, exact spelling with `--before`, or blank entries with `--fill-empty`. Result JSON uses `hwpx-verify/locations-v1`. Candidates contain section, table, row, column and mode (`replace` or `fill-empty`). The output excludes amount values, filenames, text and document hashes. Coordinates and counts still reveal structure. CLI arguments can remain in shell history. To avoid placing a value on the command line, omit the filter or use the Python API.
+
+| Discovery exit | Status | Next step |
+|---|---|---|
+| 0 | LOCATED | Select an independently approved coordinate. No comparison has run. |
+| 1 | NO_CANDIDATES | Check filters, formatting or unsupported cells. |
+| 2 | UNSUPPORTED | Inspect the original manually. Invalid CLI arguments also exit 2. |
+
+Protected targets, split text, complex blanks and cells containing tables are excluded. Nested tables have their own index. Duplicate or malformed anchors in a scanned table stop discovery. Add `--ko` for a Korean plain-text summary of either command.
+
+## Optional installation
+
+In an activated Python 3.10+ environment, install a trusted local wheel or build from the checkout. No package registry publication is required. A source build needs setuptools and wheel, which pip may fetch if missing.
+
+```sh
+python -m pip install --no-index --no-deps ./hwpx_verify-0.2.0-py3-none-any.whl
+hwpx-verify --version
+hwpx-verify --locate original.hwpx
+```
+
+For a local checkout with build requirements already available, run `python -m pip install --no-index --no-build-isolation --no-deps .`. Both `hwpx-verify` and `python -m hwpx_verify` accept the same arguments as the source file.
+
+```python
+from hwpx_verify import locate
+
+for cell in locate("original.hwpx", before="1,200")["candidates"]:
+    print(cell["section"], cell["table"], cell["row"], cell["column"])
+```
+
+The Python API raises `Unsupported` on unsupported structures and can propagate file or parsing exceptions. The CLI converts these to exit 2. Never default to the first candidate.
 
 ## Supported profile
 

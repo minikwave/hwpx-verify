@@ -1,0 +1,2 @@
+include CONTRIBUTING.md README.ko.md FORMS.md form-checks.json demo.py test_*.py
+include tools/check_install.py

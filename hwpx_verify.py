@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import re
+import sys
 import zipfile
 import zlib
 from xml.parsers import expat
@@ -14,6 +15,7 @@ MAX = 32 * 1024 * 1024
 P = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
 SEC = "{http://www.hancom.co.kr/hwpml/2011/section}sec"
 AMOUNT = re.compile(r"(?:0|[1-9][0-9]{0,17}|[1-9][0-9]{0,2}(?:,[0-9]{3}){1,5})원?")
+__version__ = "0.2.0"
 
 
 class Unsupported(Exception):
@@ -85,8 +87,8 @@ def unpack(path):
     return entries, hashlib.sha256(raw).hexdigest()
 
 
-def first_entry(section, cell, spans, after):
-    """Permit only a literal amount in a single self-closing paragraph run."""
+def blank_end(section, cell, spans):
+    """Locate a simple first entry without constructing a copy of the section."""
     paragraphs = cell.findall(P + "subList/" + P + "p")
     runs = list(cell.iter(P + "run"))
     require(len(paragraphs) == 1 and len(runs) == 1 and runs[0] in paragraphs[0]
@@ -99,25 +101,52 @@ def first_entry(section, cell, spans, after):
     raw = section[start:end]
     require(not len(run) and re.fullmatch(rb'<hp:run charPrIDRef="[0-9]+"/>', raw),
             "not_simple_blank")
+    return end
+
+
+def first_entry(section, cell, spans, after):
+    end = blank_end(section, cell, spans)
     return (section[:end-2] + b"><hp:t>" + after.encode() +
             b"</hp:t></hp:run>" + section[end:])
 
 
-def find_cell(root, table, row, column):
-    require(root.tag == SEC, "section")
-    tables = list(root.iter(P + "tbl"))
-    require(table <= len(tables), "table")
-    target = tables[table - 1]
-    matches = []
+def table_cells(target):
+    """Index logical anchors, excluding descendants of nested tables."""
+    cells = {}
     for tr in target.findall(P + "tr"):
         for cell in tr.findall(P + "tc"):
             addresses = cell.findall(P + "cellAddr")
             require(len(addresses) == 1, "cell_address")
             addr = addresses[0]
-            if (addr.get("rowAddr"), addr.get("colAddr")) == (str(row - 1), str(column - 1)):
-                matches.append(cell)
-    require(len(matches) == 1, "cell_address")
-    return matches[0]
+            coords = (addr.get("rowAddr", ""), addr.get("colAddr", ""))
+            require(all(re.fullmatch(r"0|[1-9][0-9]{0,4}", n) for n in coords), "cell_address")
+            anchor = (int(coords[0])+1, int(coords[1])+1)
+            require(anchor not in cells, "cell_address")
+            cells[anchor] = cell
+    return cells
+
+
+def find_cell(root, table, row, column):
+    require(root.tag == SEC, "section")
+    tables = list(root.iter(P + "tbl"))
+    require(1 <= table <= len(tables), "table")
+    cells = table_cells(tables[table - 1])
+    require((row, column) in cells, "cell_address")
+    return cells[row, column]
+
+
+def amount_span(section, cell, spans):
+    require(cell.get("protect", "0") == "0", "protected_cell")
+    texts = list(cell.iter(P + "t"))
+    require(len(texts) == 1 and not list(texts[0]) and not list(cell.iter(P + "tbl")), "complex_cell")
+    node = texts[0]
+    require(AMOUNT.fullmatch(node.text or ""), "before_mismatch")
+    start, end = spans[node]
+    literal = node.text.encode()
+    pos = end - len(literal)
+    require(pos > start and section[pos-1:end] == b">" + literal
+            and b"<" not in section[start+1:pos], "complex_text")
+    return pos, end, node.text
 
 
 def approved_edit(section, table, row, column, before, after, fill_empty=False):
@@ -125,16 +154,48 @@ def approved_edit(section, table, row, column, before, after, fill_empty=False):
     cell = find_cell(root, table, row, column)
     if fill_empty:
         return first_entry(section, cell, spans, after)
-    texts = list(cell.iter(P + "t"))
-    require(len(texts) == 1 and not list(texts[0]) and not list(cell.iter(P + "tbl")), "complex_cell")
-    node = texts[0]
-    require(node.text == before, "before_mismatch")
-    start, end = spans[node]
-    literal = before.encode()
-    pos = end - len(literal)
-    require(pos > start and section[pos-1:end] == b">" + literal
-            and b"<" not in section[start+1:pos], "complex_text")
+    pos, end, amount = amount_span(section, cell, spans)
+    require(amount == before, "before_mismatch")
     return section[:pos] + after.encode() + section[end:]
+
+
+def locate(original, *, section=None, table=None, before=None, fill_empty=False):
+    """Return coordinates and edit modes only. No document values or identifiers."""
+    require(section is None or (type(section) is int and 0 <= section <= 9999), "address")
+    require(table is None or (type(table) is int and 1 <= table <= 100000), "address")
+    require(type(fill_empty) is bool and (before is None or
+            (not fill_empty and isinstance(before, str) and AMOUNT.fullmatch(before))), "amount")
+    parts, _ = unpack(original)
+    sections = {int(m[1]): data for key, data in parts.items()
+                if (m := re.fullmatch(r"Contents/section(0|[1-9][0-9]{0,3})\.xml", key))}
+    require(section is None or section in sections, "section")
+    found = []
+    for index, data in sorted(sections.items()):
+        if section is not None and index != section:
+            continue
+        root, spans = parse(data)
+        require(root.tag == SEC, "section")
+        for number, target in enumerate(root.iter(P + "tbl"), 1):
+            if table is not None and number != table:
+                continue
+            for (row, column), cell in sorted(table_cells(target).items()):
+                try:
+                    if next(cell.iter(P + "t"), None) is None:
+                        if before is not None:
+                            continue
+                        blank_end(data, cell, spans)
+                        mode = "fill-empty"
+                    else:
+                        if fill_empty:
+                            continue
+                        _, _, value = amount_span(data, cell, spans)
+                        if before is not None and before != value:
+                            continue
+                        mode = "replace"
+                except Unsupported:
+                    continue
+                found.append(dict(section=index, table=number, row=row, column=column, mode=mode))
+    return {"status": "LOCATED" if found else "NO_CANDIDATES", "candidates": found}
 
 
 def part_group(name):
@@ -209,30 +270,79 @@ def compare(original, candidate, *, section, table, row, column, before=None, af
     return result
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__)
+def print_korean(report, locating):
+    status = report["status"]
+    if status == "UNSUPPORTED":
+        print("검사를 마칠 수 없습니다. 파일과 위치, 원본 금액을 확인하세요.", *report["issues"])
+    elif locating:
+        print(f"검사 가능한 후보 {len(report['candidates'])}개")
+        for c in report["candidates"]:
+            mode = "빈칸에 입력" if c["mode"] == "fill-empty" else "기존 숫자 변경"
+            print(f"구역 {c['section']} · 표 {c['table']} · {c['row']}행 {c['column']}열 · {mode}")
+        print("원본과 대조해 금액 칸을 선택하세요. 아직 두 문서를 비교하지 않았습니다.")
+    else:
+        print("요청한 금액만 변경됐습니다." if status == "MATCH" else
+              "요청한 변경과 다릅니다. 누락된 수정이나 추가 변경을 확인하세요.")
+        if "review" in report:
+            details = report["review"]
+            print({"EXPECTED": "대상 숫자는 일치합니다.", "OTHER": "대상 숫자가 다릅니다.",
+                   "UNAVAILABLE": "대상 숫자를 확인할 수 없습니다."}[details["targetLiteral"]])
+            labels = {"section": "본문 구역", "documentHeader": "서식 정의", "preview": "미리보기",
+                      "embeddedAssets": "내장 자료", "packageManifest": "문서 정보와 리소스 목록",
+                      "writerVersion": "작성 프로그램 버전", "other": "기타"}
+            for group, count in details["additionalChangedParts"].items():
+                print(f"추가 차이 · {labels[group]} {count}개")
+        print("제출 전 화면 배치와 합계를 따로 확인하세요.")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    ap.add_argument("--version", action="version", version="hwpx-verify " + __version__)
+    ap.add_argument("--locate", action="store_true", help="list cell candidates in one original")
+    ap.add_argument("--ko", action="store_true", help="print a Korean summary instead of JSON")
     ap.add_argument("original")
-    ap.add_argument("candidate")
-    ap.add_argument("--section", type=int, default=0, help="section file number, starts at 0")
+    ap.add_argument("candidate", nargs="?")
+    ap.add_argument("--section", type=int, help="section number, default 0 or all with --locate")
     for field in ("table", "row", "column"):
-        ap.add_argument("--" + field, type=int, required=True, help="1-based")
-    source = ap.add_mutually_exclusive_group(required=True)
+        ap.add_argument("--" + field, type=int, help="1-based")
+    source = ap.add_mutually_exclusive_group()
     source.add_argument("--before")
     source.add_argument("--fill-empty", action="store_true",
                         help="require a simple empty cell, never replace a value")
-    ap.add_argument("--after", required=True)
+    ap.add_argument("--after")
     ap.add_argument("--explain", action="store_true",
                     help="show the target literal check and counts of additional changed parts")
+    args = ap.parse_args(argv)
+    if args.locate:
+        if any(x is not None for x in (args.candidate, args.after, args.row, args.column)) or args.explain:
+            ap.error("--locate takes one original, optionally --section, --table, --before or --fill-empty")
+    elif (any(x is None for x in (args.candidate, args.after, args.table, args.row, args.column))
+          or (args.before is None and not args.fill_empty)):
+        ap.error("comparison requires two files, --table, --row, --column, --before or --fill-empty, and --after")
     try:
-        report = compare(**vars(ap.parse_args()))
+        if args.locate:
+            report = locate(args.original, section=args.section, table=args.table,
+                            before=args.before, fill_empty=args.fill_empty)
+        else:
+            report = compare(args.original, args.candidate, section=args.section or 0,
+                             table=args.table, row=args.row, column=args.column, before=args.before,
+                             after=args.after, fill_empty=args.fill_empty, explain=args.explain)
     except Unsupported as error:
         report = {"status": "UNSUPPORTED", "issues": [str(error)]}
     except (OSError, ValueError, LookupError, RuntimeError, zipfile.BadZipFile,
             zlib.error, EOFError, ET.ParseError, expat.ExpatError):
         report = {"status": "UNSUPPORTED", "issues": ["invalid_input"]}
-    print(json.dumps({"schema": "hwpx-verify/v1", **report, "visualReviewRequired": True,
-                      "submissionAuthorized": False}, separators=(",", ":")))
-    return {"MATCH": 0, "DIFFERENT": 1, "UNSUPPORTED": 2}[report["status"]]
+    if args.ko:
+        # A Windows pipe can otherwise use the local ANSI code page.
+        if argv is None and not sys.stdout.isatty() and hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8")
+        print_korean(report, args.locate)
+    else:
+        schema = "hwpx-verify/locations-v1" if args.locate else "hwpx-verify/v1"
+        print(json.dumps({"schema": schema, **report, "visualReviewRequired": True,
+                          "submissionAuthorized": False}, separators=(",", ":")))
+    return {"MATCH": 0, "LOCATED": 0, "DIFFERENT": 1, "NO_CANDIDATES": 1,
+            "UNSUPPORTED": 2}[report["status"]]
 
 
 if __name__ == "__main__":

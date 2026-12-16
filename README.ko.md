@@ -4,6 +4,7 @@
 
 ```powershell
 py -3 demo.py demo-files
+py -3 hwpx_verify.py --locate demo-files/before.hwpx --before 1200 --ko
 py -3 hwpx_verify.py demo-files/before.hwpx demo-files/after.hwpx --table 1 --row 1 --column 2 --before 1200 --after 1400
 py -3 -m unittest discover -v
 ```
@@ -15,6 +16,34 @@ py -3 -m unittest discover -v
 - UNSUPPORTED(2)는 자동 판정이 어려우므로 직접 검토해야 한다는 뜻입니다.
 
 일반 편집기가 XML을 다시 쓰면 화면상 차이가 없어도 DIFFERENT가 나올 수 있습니다. 승인된 수정 외에 그림 파일, 직인 이미지, 병합 정보, 글꼴 정의 등이 바뀌어도 검사를 통과하지 않습니다. 페이지 밀림, 문서 진위와 제출 권한은 별도로 확인하세요. [지원 범위](README.md)
+
+## 금액 칸을 어디서 찾나요?
+
+예제의 첫째 열과 둘째 열에는 모두 1200이 있습니다. 위 두 번째 명령은 두 위치를 모두 보여 줍니다. 문서의 항목 이름과 승인된 변경 지시를 보고 둘째 열을 선택하는 예제입니다. 연도나 일련번호도 숫자 후보에 포함될 수 있습니다.
+
+```powershell
+py -3 hwpx_verify.py --locate 원본.hwpx --ko
+py -3 hwpx_verify.py --locate 원본.hwpx --section 0 --table 6 --fill-empty --ko
+py -3 hwpx_verify.py 원본.hwpx 수정본.hwpx --section 0 --table 6 --row 4 --column 5 --fill-empty --after 1,200 --explain --ko
+```
+
+마지막 예제는 서초구 양식의 보조금 열에 처음 입력한 상황입니다. 다른 양식에서는 주소와 금액을 확인한 뒤 바꾸세요. 기존 금액을 찾을 때는 `--before 1,200`처럼 쉼표와 원 표기를 원본과 똑같이 적으세요. 보호된 칸과 나뉜 숫자는 후보에서 빠집니다. 후보가 없을 때는 원본의 표 구성과 필터를 확인하세요.
+
+위치 찾기는 기본적으로 모든 구역을 검색합니다. 결과에는 원문, 금액, 파일 이름, 문서 해시를 싣지 않습니다. 위치와 후보 수로도 문서 구조가 드러날 수 있으며 입력한 명령은 셸 기록에 남을 수 있습니다. 민감한 숫자는 검색 조건에서 빼세요.
+
+자동화에서는 `--ko`를 빼고 JSON을 읽으세요. 위치 검색의 성공(LOCATED, 종료 0)은 위치를 찾았다는 뜻입니다. 두 파일의 변경 검사를 통과하려면 종료 0, 스키마 `hwpx-verify/v1`, 상태 MATCH를 모두 확인하세요.
+
+## 설치해서 반복 사용하기
+
+필요한 경우 가상환경을 활성화한 뒤 받은 휠 파일이 있는 폴더에서 다음을 실행하세요. 이 방식은 패키지 저장소에 접속하지 않습니다.
+
+```powershell
+python -m pip install --no-index --no-deps .\hwpx_verify-0.2.0-py3-none-any.whl
+hwpx-verify --version
+hwpx-verify --locate 원본.hwpx --ko
+```
+
+설치 후에는 어느 폴더에서나 `hwpx-verify` 또는 `python -m hwpx_verify`로 실행할 수 있습니다. 소스 파일 하나로 직접 실행해도 같습니다.
 
 ## 금액이 비어 있는 양식
 
