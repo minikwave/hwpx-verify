@@ -90,3 +90,7 @@ Append `--explain` to either comparison command to include a `review` object. De
 - `additionalChangedParts` counts changed, added and removed members by broad group without printing filenames or document text. Check the full manifest and resources even if an editor normally updates metadata. No group is ignored.
 
 An EXPECTED literal never promotes a DIFFERENT result to MATCH. See the [native save check](FORMS.md#native-save-check).
+
+## Inspect additional changes in 0.3.0 from source
+
+Append `--explain --html review.html` to a comparison. Use a new output path. The offline Korean map compares the candidate against the requested edit, marks changed table coordinates and lists package members by category. It omits document text and filenames. Row and column positions can still disclose structure. Unmapped elements, incomplete tables, a different count of tables or too many cells require a manual check. The map shows logical coordinates, not a rendered page. XML serialization, preview and writer changes still fail exact comparison. A causal attribution to a particular editor cannot be inferred from a pair of files.
