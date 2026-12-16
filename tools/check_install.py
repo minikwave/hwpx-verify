@@ -42,6 +42,10 @@ def run():
                 raise AssertionError("Unexpected comparison contract")
         if "후보 2개" not in check(tool, "--locate", "data/before.hwpx", "--ko"):
             raise AssertionError("Korean output was not UTF-8")
+        batch = scripts / ("hwpx-inventory.exe" if os.name == "nt" else "hwpx-inventory")
+        report = json.loads(check(batch, "data/before.hwpx", "missing.hwpx", expected=1))
+        if report["schema"] != "hwpx.inventory/v1" or len(report["files"]) != 2:
+            raise AssertionError("Batch tool entry point missing")
         print(check(tool, "--version").strip(), "offline install and CLI checks passed")
 
 

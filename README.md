@@ -111,3 +111,13 @@ Open `private-review/review.html` offline. Orange outlines identify changed regi
 The tool matches pages by position, rasterizes to a 1600 px long edge and counts pixels with any RGB difference. Adjacent occupied 32 px tiles form regions. Above 64 regions a page gets one enclosing box. The first twelve regions get close-ups. Added and removed pages or different page geometry require whole-page review. A page insertion can shift all following comparisons.
 
 Limits are 64 MiB per input, 40 pages per PDF, 12 changed pages and 16 MiB per JSON report. Re-run smaller batches on failure. Use trusted local inputs. The operator supplies the HWPX/PDF pairing. This does not establish which software produced the PDFs, prove an edit was authorized, classify a changed seal, or replace the strict HWPX check. A clean raster comparison says nothing about hidden layers or text outside the output area. Tests with the extra and Poppler installed run via `python -m unittest discover`.
+
+## Review a batch before selecting a cell
+
+```sh
+hwpx-inventory original.hwpx returned.hwpx --out inventory.json
+# Or, directly from a checkout
+python -B hwpx_inventory.py original.hwpx returned.hwpx
+```
+
+Up to 30 local files, in argument order. Exit 0 means every supported inventory completed. Exit 1 leaves a review row for each unsupported file and continues. Output is create-only. Keep the ordered input list privately. Each `hwpx.inventory/v1` row has a one-based index. Inspected rows include the package hash, a table-grid digest and a digest of declared BinData identifiers, paths and bytes, section references, and drawing kinds and IDs. These may identify a document even though filenames and text are omitted. Use the same order when comparing with Papers OS. Reordering assets or regenerating IDs can change the digest. A matching inventory does not establish text, shape geometry, styles, visual equivalence or submission readiness. Use the cell and render comparators for those reviews.

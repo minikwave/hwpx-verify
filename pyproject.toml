@@ -23,10 +23,11 @@ render = ["Pillow>=10"]
 
 [project.scripts]
 hwpx-render = "hwpx_render:main"
+hwpx-inventory = "hwpx_inventory:main"
 hwpx-verify = "hwpx_verify:main"
 
 [tool.setuptools]
-py-modules = ["hwpx_verify", "hwpx_render"]
+py-modules = ["hwpx_verify", "hwpx_render", "hwpx_inventory"]
 
 [tool.setuptools.dynamic]
 version = {attr = "hwpx_verify.__version__"}

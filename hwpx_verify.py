@@ -15,7 +15,7 @@ MAX = 32 * 1024 * 1024
 P = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
 SEC = "{http://www.hancom.co.kr/hwpml/2011/section}sec"
 AMOUNT = re.compile(r"(?:0|[1-9][0-9]{0,17}|[1-9][0-9]{0,2}(?:,[0-9]{3}){1,5})원?")
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 
 class Unsupported(Exception):
